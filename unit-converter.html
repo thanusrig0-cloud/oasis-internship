@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gauge — Unit Converter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#12181f;
+    --panel:#1a2330;
+    --panel-raised:#212c3b;
+    --brass:#c78a3d;
+    --brass-bright:#e0a95c;
+    --paper:#eee7d8;
+    --paper-dim:#a9b0bb;
+    --needle-red:#c1543a;
+    --ok-teal:#5c9a8b;
+    --line: rgba(238,231,216,0.12);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 50% -10%, #26334480 0%, transparent 55%),
+      var(--ink);
+    color:var(--paper);
+    font-family:'IBM Plex Sans', sans-serif;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px 16px;
+  }
+
+  .device{
+    width:100%;
+    max-width:440px;
+    background:var(--panel);
+    border-radius:18px;
+    border:1px solid var(--line);
+    box-shadow: 0 30px 60px -20px rgba(0,0,0,0.6);
+    overflow:hidden;
+  }
+
+  .device-head{
+    padding:26px 28px 18px;
+    border-bottom:1px solid var(--line);
+    position:relative;
+  }
+  .device-head .ticks{
+    position:absolute;
+    top:0; left:0; right:0;
+    height:6px;
+    background-image: repeating-linear-gradient(90deg, var(--brass) 0 1px, transparent 1px 12px);
+    opacity:0.5;
+  }
+  .device-head h1{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:28px;
+    margin:10px 0 4px;
+    letter-spacing:-0.01em;
+  }
+  .device-head p{
+    margin:0;
+    color:var(--paper-dim);
+    font-size:14px;
+    line-height:1.5;
+  }
+
+  .categories{
+    display:flex;
+    gap:8px;
+    padding:18px 28px 0;
+  }
+  .cat-btn{
+    flex:1;
+    background:transparent;
+    border:1px solid var(--line);
+    color:var(--paper-dim);
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:13px;
+    font-weight:500;
+    padding:9px 6px;
+    border-radius:8px;
+    cursor:pointer;
+    transition: border-color .15s ease, color .15s ease, background .15s ease;
+  }
+  .cat-btn:hover{ color:var(--paper); border-color: rgba(238,231,216,0.3); }
+  .cat-btn.active{
+    background: var(--brass);
+    border-color: var(--brass);
+    color: #1a1409;
+    font-weight:600;
+  }
+
+  .body-content{
+    padding:24px 28px 30px;
+  }
+
+  .field{
+    margin-bottom:18px;
+  }
+  .field label{
+    display:block;
+    font-size:12px;
+    color:var(--paper-dim);
+    margin-bottom:7px;
+  }
+  .value-input{
+    width:100%;
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    border-radius:10px;
+    color:var(--paper);
+    font-family:'Fraunces', serif;
+    font-size:26px;
+    padding:12px 14px;
+    outline:none;
+    transition: border-color .15s ease;
+  }
+  .value-input:focus{ border-color: var(--brass); }
+  .value-input.shake{ animation: shake .35s; border-color: var(--needle-red); }
+  @keyframes shake{
+    10%,90%{ transform: translateX(-2px); }
+    20%,80%{ transform: translateX(4px); }
+    30%,50%,70%{ transform: translateX(-7px); }
+    40%,60%{ transform: translateX(7px); }
+  }
+
+  .swap-row{
+    display:flex;
+    align-items:end;
+    gap:10px;
+  }
+  .swap-row .field{ flex:1; margin-bottom:0; }
+
+  select.unit-select{
+    width:100%;
+    appearance:none;
+    -webkit-appearance:none;
+    background:var(--panel-raised) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="14" height="9" viewBox="0 0 14 9"><path d="M1 1L7 7L13 1" stroke="%23c78a3d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>') no-repeat right 14px center;
+    border:1px solid var(--line);
+    border-radius:10px;
+    color:var(--paper);
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:15px;
+    font-weight:500;
+    padding:12px 36px 12px 14px;
+    outline:none;
+    cursor:pointer;
+    transition: border-color .15s ease;
+  }
+  select.unit-select:focus{ border-color: var(--brass); }
+
+  .swap-btn{
+    flex-shrink:0;
+    width:42px;
+    height:42px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:var(--panel-raised);
+    color: var(--brass);
+    font-size:17px;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transition: transform .2s ease, border-color .15s ease;
+    margin-bottom:1px;
+  }
+  .swap-btn:hover{ border-color: var(--brass); }
+  .swap-btn.spun{ transform: rotate(180deg); }
+
+  .convert-btn{
+    width:100%;
+    margin-top:22px;
+    padding:14px;
+    border:none;
+    border-radius:10px;
+    background: linear-gradient(180deg, var(--brass-bright), var(--brass));
+    color:#1a1409;
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:15px;
+    font-weight:600;
+    letter-spacing:0.01em;
+    cursor:pointer;
+    transition: filter .15s ease, transform .1s ease;
+  }
+  .convert-btn:hover{ filter:brightness(1.06); }
+  .convert-btn:active{ transform: translateY(1px); }
+
+  .result{
+    margin-top:22px;
+    padding:20px;
+    border-radius:12px;
+    background: var(--panel-raised);
+    border:1px solid var(--line);
+    text-align:center;
+    display:none;
+  }
+  .result.show{ display:block; }
+  .result .figure{
+    font-family:'Fraunces', serif;
+    font-size:34px;
+    font-weight:500;
+    color: var(--ok-teal);
+    word-break:break-word;
+  }
+  .result .basis{
+    margin-top:6px;
+    font-size:12.5px;
+    color:var(--paper-dim);
+  }
+
+  .toast{
+    position:fixed;
+    left:50%;
+    bottom:28px;
+    transform:translate(-50%, 20px);
+    background: var(--needle-red);
+    color:#fff2ee;
+    padding:12px 20px;
+    border-radius:9px;
+    font-size:13.5px;
+    font-weight:500;
+    box-shadow: 0 12px 30px -10px rgba(0,0,0,0.5);
+    opacity:0;
+    pointer-events:none;
+    transition: opacity .2s ease, transform .2s ease;
+    max-width:88vw;
+    text-align:center;
+  }
+  .toast.show{
+    opacity:1;
+    transform:translate(-50%, 0);
+  }
+</style>
+</head>
+<body>
+
+<div class="device">
+  <div class="device-head">
+    <div class="ticks"></div>
+    <h1>Gauge</h1>
+    <p>Pick a measurement type, enter a value, and convert between units.</p>
+  </div>
+
+  <div class="categories" id="categories"></div>
+
+  <div class="body-content">
+    <div class="field">
+      <label for="valueInput">Value to convert</label>
+      <input class="value-input" id="valueInput" type="text" inputmode="decimal" placeholder="0">
+    </div>
+
+    <div class="swap-row">
+      <div class="field">
+        <label for="fromUnit">From</label>
+        <select class="unit-select" id="fromUnit"></select>
+      </div>
+      <button class="swap-btn" id="swapBtn" title="Swap units" aria-label="Swap units">⇄</button>
+      <div class="field">
+        <label for="toUnit">To</label>
+        <select class="unit-select" id="toUnit"></select>
+      </div>
+    </div>
+
+    <button class="convert-btn" id="convertBtn">Convert</button>
+
+    <div class="result" id="result">
+      <div class="figure" id="resultFigure">—</div>
+      <div class="basis" id="resultBasis"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // --- Unit data -------------------------------------------------------
+  // Length and weight use a linear factor to a base unit.
+  // Temperature uses explicit convert functions since it isn't linear through zero.
+
+  const CATEGORIES = {
+    length: {
+      label: "Length",
+      base: "m",
+      units: {
+        mm:  { label: "Millimetres (mm)", factor: 0.001 },
+        cm:  { label: "Centimetres (cm)", factor: 0.01 },
+        m:   { label: "Metres (m)", factor: 1 },
+        km:  { label: "Kilometres (km)", factor: 1000 },
+        in:  { label: "Inches (in)", factor: 0.0254 },
+        ft:  { label: "Feet (ft)", factor: 0.3048 },
+        yd:  { label: "Yards (yd)", factor: 0.9144 },
+        mi:  { label: "Miles (mi)", factor: 1609.344 },
+      },
+      default: ["cm", "in"]
+    },
+    weight: {
+      label: "Weight",
+      base: "g",
+      units: {
+        mg:  { label: "Milligrams (mg)", factor: 0.001 },
+        g:   { label: "Grams (g)", factor: 1 },
+        kg:  { label: "Kilograms (kg)", factor: 1000 },
+        oz:  { label: "Ounces (oz)", factor: 28.349523125 },
+        lb:  { label: "Pounds (lb)", factor: 453.59237 },
+        t:   { label: "Metric tons (t)", factor: 1000000 },
+      },
+      default: ["kg", "lb"]
+    },
+    temperature: {
+      label: "Temperature",
+      units: {
+        c: { label: "Celsius (°C)" },
+        f: { label: "Fahrenheit (°F)" },
+        k: { label: "Kelvin (K)" },
+      },
+      default: ["c", "f"]
+    }
+  };
+
+  // Temperature converts always go through Celsius as an intermediate.
+  function toCelsius(value, unit){
+    if(unit === "c") return value;
+    if(unit === "f") return (value - 32) * 5/9;
+    if(unit === "k") return value - 273.15;
+  }
+  function fromCelsius(value, unit){
+    if(unit === "c") return value;
+    if(unit === "f") return (value * 9/5) + 32;
+    if(unit === "k") return value + 273.15;
+  }
+
+  // --- State -------------------------------------------------------
+  let currentCategory = "length";
+
+  const categoriesEl = document.getElementById("categories");
+  const fromSelect = document.getElementById("fromUnit");
+  const toSelect = document.getElementById("toUnit");
+  const valueInput = document.getElementById("valueInput");
+  const convertBtn = document.getElementById("convertBtn");
+  const swapBtn = document.getElementById("swapBtn");
+  const resultEl = document.getElementById("result");
+  const resultFigure = document.getElementById("resultFigure");
+  const resultBasis = document.getElementById("resultBasis");
+  const toastEl = document.getElementById("toast");
+
+  // --- Build category tabs -------------------------------------------------------
+  Object.keys(CATEGORIES).forEach(key => {
+    const btn = document.createElement("button");
+    btn.className = "cat-btn" + (key === currentCategory ? " active" : "");
+    btn.textContent = CATEGORIES[key].label;
+    btn.dataset.category = key;
+    btn.addEventListener("click", () => switchCategory(key));
+    categoriesEl.appendChild(btn);
+  });
+
+  function switchCategory(key){
+    currentCategory = key;
+    document.querySelectorAll(".cat-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.category === key);
+    });
+    populateUnitSelects();
+    hideResult();
+  }
+
+  function populateUnitSelects(){
+    const cat = CATEGORIES[currentCategory];
+    const unitKeys = Object.keys(cat.units);
+
+    [fromSelect, toSelect].forEach(sel => sel.innerHTML = "");
+
+    unitKeys.forEach(uKey => {
+      const optFrom = document.createElement("option");
+      optFrom.value = uKey;
+      optFrom.textContent = cat.units[uKey].label;
+      fromSelect.appendChild(optFrom);
+
+      const optTo = document.createElement("option");
+      optTo.value = uKey;
+      optTo.textContent = cat.units[uKey].label;
+      toSelect.appendChild(optTo);
+    });
+
+    // Reset dropdowns to sensible defaults for this category.
+    fromSelect.value = cat.default[0];
+    toSelect.value = cat.default[1];
+  }
+
+  populateUnitSelects();
+
+  // --- Conversion logic -------------------------------------------------------
+  function convert(value, category, fromUnit, toUnit){
+    const cat = CATEGORIES[category];
+    if(category === "temperature"){
+      const celsius = toCelsius(value, fromUnit);
+      return fromCelsius(celsius, toUnit);
+    }
+    const fromFactor = cat.units[fromUnit].factor;
+    const toFactor = cat.units[toUnit].factor;
+    const baseValue = value * fromFactor;
+    return baseValue / toFactor;
+  }
+
+  function formatNumber(n){
+    if(!isFinite(n)) return "—";
+    // Trim to a readable precision without trailing zeros.
+    const rounded = Math.round(n * 1e6) / 1e6;
+    return rounded.toLocaleString(undefined, { maximumFractionDigits: 6 });
+  }
+
+  function showToast(message){
+    toastEl.textContent = message;
+    toastEl.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2600);
+  }
+
+  function hideResult(){
+    resultEl.classList.remove("show");
+  }
+
+  function runConversion(){
+    const raw = valueInput.value.trim();
+
+    if(raw === ""){
+      showToast("Enter a value to convert.");
+      flagInput();
+      hideResult();
+      return;
+    }
+
+    const num = Number(raw);
+    if(Number.isNaN(num)){
+      showToast("That's not a valid number.");
+      flagInput();
+      hideResult();
+      return;
+    }
+
+    const fromUnit = fromSelect.value;
+    const toUnit = toSelect.value;
+    const cat = CATEGORIES[currentCategory];
+
+    const converted = convert(num, currentCategory, fromUnit, toUnit);
+
+    resultFigure.textContent = formatNumber(converted) + " " + toUnit;
+    resultBasis.textContent = num + " " + fromUnit + " = " + formatNumber(converted) + " " + toUnit;
+    resultEl.classList.add("show");
+  }
+
+  function flagInput(){
+    valueInput.classList.remove("shake");
+    void valueInput.offsetWidth; // restart animation
+    valueInput.classList.add("shake");
+  }
+
+  convertBtn.addEventListener("click", runConversion);
+  valueInput.addEventListener("keydown", e => {
+    if(e.key === "Enter") runConversion();
+  });
+
+  swapBtn.addEventListener("click", () => {
+    const f = fromSelect.value;
+    const t = toSelect.value;
+    fromSelect.value = t;
+    toSelect.value = f;
+    swapBtn.classList.add("spun");
+    setTimeout(() => swapBtn.classList.remove("spun"), 200);
+    if(resultEl.classList.contains("show")) runConversion();
+  });
+</script>
+
+</body>
+</html>

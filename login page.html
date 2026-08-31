@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aegis — Auth System</title>
+<style>
+  :root{
+    --bg: #0E1116;
+    --panel: #161B22;
+    --line: #262C36;
+    --text: #E6E9EF;
+    --dim: #8B93A1;
+    --accent: #5B8CFF;
+    --accent-dim: rgba(91,140,255,0.15);
+    --error: #FF6B6B;
+    --success: #43B581;
+    --radius: 8px;
+  }
+  *{ box-sizing: border-box; margin:0; padding:0; }
+  body{
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+    display:flex;
+    flex-direction:column;
+  }
+
+  header{
+    border-bottom: 1px solid var(--line);
+    padding: 18px 32px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+  }
+  .brand{
+    font-weight: 700;
+    font-size: 1.1rem;
+    letter-spacing: 0.02em;
+    display:flex;
+    align-items:center;
+    gap: 8px;
+  }
+  .brand .dot{
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  #nav-status{
+    font-size: 0.85rem;
+    color: var(--dim);
+  }
+  #nav-logout{
+    background: none;
+    border: 1px solid var(--line);
+    color: var(--dim);
+    padding: 7px 14px;
+    border-radius: var(--radius);
+    font-size: 0.82rem;
+    cursor:pointer;
+    transition: all .2s ease;
+    display:none;
+  }
+  #nav-logout:hover{ border-color: var(--error); color: var(--error); }
+
+  main{
+    flex:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding: 40px 20px;
+  }
+
+  .card{
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 40px;
+    width: 100%;
+    max-width: 400px;
+  }
+
+  .view{ display:none; }
+  .view.active{ display:block; }
+
+  .card h1{
+    font-size: 1.4rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .card .subtitle{
+    color: var(--dim);
+    font-size: 0.9rem;
+    margin-bottom: 28px;
+  }
+
+  label{
+    display:block;
+    font-size: 0.8rem;
+    color: var(--dim);
+    margin-bottom: 6px;
+    margin-top: 18px;
+  }
+  label:first-of-type{ margin-top: 0; }
+
+  input[type="text"], input[type="email"], input[type="password"]{
+    width: 100%;
+    background: #0E1116;
+    border: 1px solid var(--line);
+    color: var(--text);
+    padding: 11px 13px;
+    border-radius: var(--radius);
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color .2s ease;
+  }
+  input:focus{ border-color: var(--accent); }
+  input.invalid{ border-color: var(--error); }
+
+  .hint{
+    font-size: 0.76rem;
+    color: var(--dim);
+    margin-top: 6px;
+  }
+
+  .btn{
+    width: 100%;
+    background: var(--accent);
+    color: #0E1116;
+    border: none;
+    padding: 12px;
+    border-radius: var(--radius);
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 26px;
+    transition: filter .2s ease;
+  }
+  .btn:hover{ filter: brightness(1.1); }
+
+  .switch{
+    text-align:center;
+    margin-top: 22px;
+    font-size: 0.86rem;
+    color: var(--dim);
+  }
+  .switch a{
+    color: var(--accent);
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .switch a:hover{ text-decoration: underline; }
+
+  .msg{
+    margin-top: 18px;
+    padding: 11px 13px;
+    border-radius: var(--radius);
+    font-size: 0.85rem;
+    display:none;
+  }
+  .msg.show{ display:block; }
+  .msg.error{ background: rgba(255,107,107,0.1); color: var(--error); border: 1px solid rgba(255,107,107,0.3); }
+  .msg.success{ background: rgba(67,181,129,0.1); color: var(--success); border: 1px solid rgba(67,181,129,0.3); }
+
+  /* dashboard */
+  .dash-card{ max-width: 520px; text-align:center; }
+  .dash-card .avatar{
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    background: var(--accent-dim);
+    color: var(--accent);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size: 1.4rem;
+    font-weight: 700;
+    margin: 0 auto 20px;
+  }
+  .dash-card h1{ font-size: 1.5rem; }
+  .dash-card .subtitle{ margin-bottom: 8px; }
+  .meta-row{
+    display:flex;
+    justify-content: space-between;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.88rem;
+  }
+  .meta-row:last-of-type{ border-bottom:none; }
+  .meta-row span:first-child{ color: var(--dim); }
+
+  footer{
+    text-align:center;
+    padding: 18px;
+    font-size: 0.78rem;
+    color: var(--dim);
+    border-top: 1px solid var(--line);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><span class="dot"></span> Aegis</div>
+  <div style="display:flex; align-items:center; gap:14px;">
+    <span id="nav-status"></span>
+    <button id="nav-logout">Log out</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- REGISTER VIEW -->
+  <div class="view" id="view-register">
+    <div class="card">
+      <h1>Create an account</h1>
+      <p class="subtitle">Register to access your protected dashboard.</p>
+
+      <form id="form-register" novalidate>
+        <label for="reg-username">Username</label>
+        <input type="text" id="reg-username" autocomplete="username">
+
+        <label for="reg-email">Email</label>
+        <input type="email" id="reg-email" autocomplete="email">
+
+        <label for="reg-password">Password</label>
+        <input type="password" id="reg-password" autocomplete="new-password">
+        <div class="hint">Minimum 8 characters, at least 1 number.</div>
+
+        <button type="submit" class="btn">Register</button>
+      </form>
+
+      <div class="msg" id="register-msg"></div>
+
+      <div class="switch">Already have an account? <a id="to-login">Log in</a></div>
+    </div>
+  </div>
+
+  <!-- LOGIN VIEW -->
+  <div class="view" id="view-login">
+    <div class="card">
+      <h1>Welcome back</h1>
+      <p class="subtitle">Log in with your username or email.</p>
+
+      <form id="form-login" novalidate>
+        <label for="login-id">Username or email</label>
+        <input type="text" id="login-id" autocomplete="username">
+
+        <label for="login-password">Password</label>
+        <input type="password" id="login-password" autocomplete="current-password">
+
+        <button type="submit" class="btn">Login</button>
+      </form>
+
+      <div class="msg" id="login-msg"></div>
+
+      <div class="switch">Don't have an account? <a id="to-register">Register</a></div>
+    </div>
+  </div>
+
+  <!-- PROTECTED DASHBOARD VIEW -->
+  <div class="view" id="view-dashboard">
+    <div class="card dash-card">
+      <div class="avatar" id="dash-initial">A</div>
+      <h1 id="dash-title">Welcome back</h1>
+      <p class="subtitle">This page is only reachable while you're logged in.</p>
+
+      <div class="meta-row"><span>Username</span><span id="dash-username">—</span></div>
+      <div class="meta-row"><span>Email</span><span id="dash-email">—</span></div>
+      <div class="meta-row"><span>Session</span><span id="dash-session">Active</span></div>
+    </div>
+  </div>
+
+</main>
+
+<footer>Client-side demo — accounts are stored in this browser's localStorage only.</footer>
+
+<script>
+(function(){
+  const STORAGE_USERS = 'aegis_users';
+  const STORAGE_SESSION = 'aegis_session';
+
+  const views = {
+    register: document.getElementById('view-register'),
+    login: document.getElementById('view-login'),
+    dashboard: document.getElementById('view-dashboard'),
+  };
+
+  function showView(name){
+    Object.values(views).forEach(v => v.classList.remove('active'));
+    views[name].classList.add('active');
+  }
+
+  function getUsers(){
+    try{
+      return JSON.parse(localStorage.getItem(STORAGE_USERS)) || [];
+    }catch(e){
+      return [];
+    }
+  }
+
+  function saveUsers(users){
+    localStorage.setItem(STORAGE_USERS, JSON.stringify(users));
+  }
+
+  function getSession(){
+    return localStorage.getItem(STORAGE_SESSION);
+  }
+
+  function setSession(username){
+    localStorage.setItem(STORAGE_SESSION, username);
+  }
+
+  function clearSession(){
+    localStorage.removeItem(STORAGE_SESSION);
+  }
+
+  // NOTE: this is a client-side demo. Passwords are stored as plain text in
+  // localStorage purely to satisfy "front-end only" scope — never do this
+  // in a real system; hash + salt passwords server-side instead.
+
+  function showMsg(el, text, type){
+    el.textContent = text;
+    el.className = 'msg show ' + type;
+  }
+
+  function clearMsg(el){
+    el.className = 'msg';
+    el.textContent = '';
+  }
+
+  function validatePassword(pw){
+    return pw.length >= 8 && /\d/.test(pw);
+  }
+
+  function updateNav(){
+    const session = getSession();
+    const status = document.getElementById('nav-status');
+    const logoutBtn = document.getElementById('nav-logout');
+    if(session){
+      status.textContent = 'Logged in as ' + session;
+      logoutBtn.style.display = 'inline-block';
+    } else {
+      status.textContent = '';
+      logoutBtn.style.display = 'none';
+    }
+  }
+
+  function renderDashboard(){
+    const session = getSession();
+    const users = getUsers();
+    const user = users.find(u => u.username === session);
+    if(!user){
+      clearSession();
+      showView('login');
+      updateNav();
+      return;
+    }
+    document.getElementById('dash-initial').textContent = user.username.charAt(0).toUpperCase();
+    document.getElementById('dash-title').textContent = 'Welcome back, ' + user.username;
+    document.getElementById('dash-username').textContent = user.username;
+    document.getElementById('dash-email').textContent = user.email;
+    showView('dashboard');
+    updateNav();
+  }
+
+  // --- Registration ---
+  const regForm = document.getElementById('form-register');
+  const regMsg = document.getElementById('register-msg');
+
+  regForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    clearMsg(regMsg);
+
+    const usernameEl = document.getElementById('reg-username');
+    const emailEl = document.getElementById('reg-email');
+    const passwordEl = document.getElementById('reg-password');
+
+    [usernameEl, emailEl, passwordEl].forEach(el => el.classList.remove('invalid'));
+
+    const username = usernameEl.value.trim();
+    const email = emailEl.value.trim().toLowerCase();
+    const password = passwordEl.value;
+
+    if(!username || !email || !password){
+      showMsg(regMsg, 'Please fill in every field.', 'error');
+      return;
+    }
+
+    if(!validatePassword(password)){
+      passwordEl.classList.add('invalid');
+      showMsg(regMsg, 'Password must be at least 8 characters and include a number.', 'error');
+      return;
+    }
+
+    const users = getUsers();
+    const usernameTaken = users.some(u => u.username.toLowerCase() === username.toLowerCase());
+    const emailTaken = users.some(u => u.email.toLowerCase() === email);
+
+    if(usernameTaken){
+      usernameEl.classList.add('invalid');
+      showMsg(regMsg, 'That username is already taken.', 'error');
+      return;
+    }
+    if(emailTaken){
+      emailEl.classList.add('invalid');
+      showMsg(regMsg, 'An account with that email already exists.', 'error');
+      return;
+    }
+
+    users.push({ username, email, password });
+    saveUsers(users);
+
+    showMsg(regMsg, 'Account created — you can log in now.', 'success');
+    regForm.reset();
+    setTimeout(() => {
+      clearMsg(regMsg);
+      showView('login');
+    }, 1000);
+  });
+
+  // --- Login ---
+  const loginForm = document.getElementById('form-login');
+  const loginMsg = document.getElementById('login-msg');
+
+  loginForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    clearMsg(loginMsg);
+
+    const idEl = document.getElementById('login-id');
+    const passwordEl = document.getElementById('login-password');
+    [idEl, passwordEl].forEach(el => el.classList.remove('invalid'));
+
+    const id = idEl.value.trim().toLowerCase();
+    const password = passwordEl.value;
+
+    const users = getUsers();
+    const user = users.find(u =>
+      u.username.toLowerCase() === id || u.email.toLowerCase() === id
+    );
+
+    // Deliberately generic — never reveal whether the username/email
+    // or the password was the part that was wrong.
+    if(!user || user.password !== password){
+      idEl.classList.add('invalid');
+      passwordEl.classList.add('invalid');
+      showMsg(loginMsg, 'Incorrect username/email or password.', 'error');
+      return;
+    }
+
+    setSession(user.username);
+    loginForm.reset();
+    clearMsg(loginMsg);
+    renderDashboard();
+  });
+
+  // --- Logout ---
+  document.getElementById('nav-logout').addEventListener('click', function(){
+    clearSession();
+    updateNav();
+    showView('login');
+  });
+
+  // --- View switching links ---
+  document.getElementById('to-login').addEventListener('click', function(){
+    clearMsg(regMsg);
+    showView('login');
+  });
+  document.getElementById('to-register').addEventListener('click', function(){
+    clearMsg(loginMsg);
+    showView('register');
+  });
+
+  // --- Initial load: route based on session ---
+  updateNav();
+  if(getSession()){
+    renderDashboard();
+  } else {
+    showView('login');
+  }
+})();
+</script>
+
+</body>
+</html>

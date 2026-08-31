@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chronograph — Stopwatch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-0:#0A0D12;
+    --bg-1:#12161E;
+    --panel:#151A23;
+    --line:#232A36;
+    --ink:#E9EDF4;
+    --ink-dim:#8891A0;
+    --ink-mute:#525C6B;
+    --lime:#C8FF4D;
+    --lime-dim:rgba(200,255,77,0.14);
+    --amber:#FF8A3D;
+    --amber-dim:rgba(255,138,61,0.14);
+    --red:#FF6B6B;
+    --font-display:'Space Mono', monospace;
+    --font-body:'Inter', sans-serif;
+  }
+
+  *{box-sizing:border-box;}
+
+  html,body{
+    margin:0;
+    padding:0;
+    min-height:100vh;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% -10%, rgba(200,255,77,0.06), transparent 60%),
+      radial-gradient(ellipse 60% 50% at 100% 100%, rgba(255,138,61,0.05), transparent 60%),
+      var(--bg-0);
+    color:var(--ink);
+    font-family:var(--font-body);
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .stage{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:48px 24px;
+  }
+
+  .app{
+    width:100%;
+    max-width:920px;
+    display:grid;
+    grid-template-columns:minmax(0,440px) minmax(260px,320px);
+    gap:28px;
+    align-items:start;
+  }
+
+  /* ---------- Header / eyebrow ---------- */
+  .masthead{
+    grid-column:1 / -1;
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom:4px;
+    padding:0 4px;
+  }
+  .masthead .brand{
+    font-family:var(--font-display);
+    font-size:13px;
+    letter-spacing:0.16em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+  }
+  .masthead .brand b{color:var(--lime); font-weight:700;}
+  .masthead .status{
+    font-family:var(--font-display);
+    font-size:12px;
+    letter-spacing:0.1em;
+    color:var(--ink-mute);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .status .dot{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--ink-mute);
+    transition:background .2s, box-shadow .2s;
+  }
+  .status.running .dot{
+    background:var(--lime);
+    box-shadow:0 0 8px 1px var(--lime);
+    animation:pulse 1s infinite ease-in-out;
+  }
+  @keyframes pulse{
+    0%,100%{opacity:1;}
+    50%{opacity:.45;}
+  }
+
+  /* ---------- Dial panel ---------- */
+  .dial-panel{
+    background:linear-gradient(180deg, var(--panel), var(--bg-1));
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:36px 28px 30px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    position:relative;
+    overflow:hidden;
+  }
+  .dial-panel::before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:repeating-linear-gradient(180deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 3px);
+    pointer-events:none;
+  }
+
+  .dial-wrap{
+    position:relative;
+    width:100%;
+    max-width:340px;
+    aspect-ratio:1/1;
+  }
+
+  svg.dial{width:100%; height:100%; display:block; overflow:visible;}
+
+  .tick{stroke:var(--ink-mute); stroke-width:1.5;}
+  .tick.major{stroke:var(--ink-dim); stroke-width:2.5;}
+  .tick.lit{stroke:var(--lime); filter:drop-shadow(0 0 3px var(--lime));}
+
+  .sweep{
+    stroke:var(--lime);
+    stroke-width:2;
+    stroke-linecap:round;
+    filter:drop-shadow(0 0 4px rgba(200,255,77,.7));
+    transform-origin:170px 170px;
+  }
+  .sweep-hub{fill:var(--lime); filter:drop-shadow(0 0 4px rgba(200,255,77,.7));}
+
+  .readout{
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    pointer-events:none;
+  }
+  .time{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:clamp(34px, 8vw, 44px);
+    letter-spacing:0.01em;
+    font-variant-numeric:tabular-nums;
+    color:var(--ink);
+    line-height:1;
+  }
+  .time .cs{
+    font-size:0.5em;
+    color:var(--lime);
+  }
+  .time-label{
+    margin-top:10px;
+    font-family:var(--font-display);
+    font-size:10px;
+    letter-spacing:0.2em;
+    text-transform:uppercase;
+    color:var(--ink-mute);
+  }
+
+  /* ---------- Controls ---------- */
+  .controls{
+    display:flex;
+    gap:12px;
+    margin-top:30px;
+    width:100%;
+    max-width:340px;
+  }
+  button{
+    font-family:var(--font-display);
+    font-size:12px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    font-weight:700;
+    border-radius:999px;
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--ink-dim);
+    padding:14px 0;
+    flex:1;
+    cursor:pointer;
+    transition:all .15s ease;
+  }
+  button:hover:not(:disabled){
+    border-color:var(--ink-dim);
+    color:var(--ink);
+  }
+  button:focus-visible{
+    outline:2px solid var(--lime);
+    outline-offset:2px;
+  }
+  button:disabled{
+    opacity:0.32;
+    cursor:not-allowed;
+  }
+  button.primary{
+    background:var(--lime);
+    border-color:var(--lime);
+    color:#0A0D12;
+  }
+  button.primary:hover:not(:disabled){
+    background:#d9ff7a;
+    border-color:#d9ff7a;
+    color:#0A0D12;
+  }
+  button.primary.pause-state{
+    background:transparent;
+    color:var(--amber);
+    border-color:var(--amber);
+  }
+  button.primary.pause-state:hover:not(:disabled){
+    background:var(--amber-dim);
+    color:var(--amber);
+  }
+  button.danger:hover:not(:disabled){
+    border-color:var(--red);
+    color:var(--red);
+  }
+
+  .hint{
+    margin-top:16px;
+    font-size:11px;
+    color:var(--ink-mute);
+    letter-spacing:0.02em;
+  }
+  .hint kbd{
+    font-family:var(--font-display);
+    background:var(--bg-1);
+    border:1px solid var(--line);
+    border-radius:4px;
+    padding:1px 5px;
+    color:var(--ink-dim);
+  }
+
+  /* ---------- Splits panel ---------- */
+  .splits-panel{
+    background:linear-gradient(180deg, var(--panel), var(--bg-1));
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:22px 20px;
+    display:flex;
+    flex-direction:column;
+    min-height:340px;
+    max-height:520px;
+  }
+  .splits-head{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    padding-bottom:14px;
+    margin-bottom:10px;
+    border-bottom:1px solid var(--line);
+  }
+  .splits-head .eyebrow{
+    font-family:var(--font-display);
+    font-size:11px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+  }
+  .splits-head .count{
+    font-family:var(--font-display);
+    font-size:11px;
+    color:var(--ink-mute);
+  }
+
+  .splits-cols{
+    display:grid;
+    grid-template-columns:28px 1fr 1fr;
+    gap:6px;
+    font-family:var(--font-display);
+    font-size:9px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--ink-mute);
+    padding:0 8px 8px;
+  }
+  .splits-cols span:nth-child(2),
+  .splits-cols span:nth-child(3){text-align:right;}
+
+  .splits-list{
+    overflow-y:auto;
+    flex:1;
+    display:flex;
+    flex-direction:column-reverse;
+    gap:2px;
+    scrollbar-width:thin;
+    scrollbar-color:var(--line) transparent;
+  }
+  .splits-list::-webkit-scrollbar{width:6px;}
+  .splits-list::-webkit-scrollbar-thumb{background:var(--line); border-radius:3px;}
+
+  .split-row{
+    display:grid;
+    grid-template-columns:28px 1fr 1fr;
+    gap:6px;
+    align-items:center;
+    padding:9px 8px;
+    border-radius:8px;
+    font-family:var(--font-display);
+    font-size:13px;
+    font-variant-numeric:tabular-nums;
+    animation:rowin .25s ease;
+  }
+  @keyframes rowin{
+    from{opacity:0; transform:translateY(-4px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+  .split-row .n{color:var(--ink-mute); font-size:11px;}
+  .split-row .split-time{text-align:right; color:var(--ink);}
+  .split-row .total-time{text-align:right; color:var(--ink-dim);}
+  .split-row.best{background:var(--lime-dim);}
+  .split-row.best .split-time{color:var(--lime);}
+  .split-row.worst{background:var(--amber-dim);}
+  .split-row.worst .split-time{color:var(--amber);}
+
+  .empty-state{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    color:var(--ink-mute);
+    gap:8px;
+    padding:20px;
+  }
+  .empty-state .glyph{
+    font-family:var(--font-display);
+    font-size:22px;
+    color:var(--ink-mute);
+  }
+  .empty-state p{
+    margin:0;
+    font-size:12.5px;
+    line-height:1.5;
+    max-width:22ch;
+  }
+
+  @media (max-width:760px){
+    .app{grid-template-columns:1fr;}
+    .splits-panel{min-height:260px;}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .status.running .dot{animation:none;}
+    .split-row{animation:none;}
+    .sweep{transition:none !important;}
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="app">
+
+    <div class="masthead">
+      <div class="brand">TASK<b>—02</b> / CHRONOGRAPH</div>
+      <div class="status" id="statusIndicator"><span class="dot"></span><span id="statusText">STANDBY</span></div>
+    </div>
+
+    <div class="dial-panel">
+      <div class="dial-wrap">
+        <svg class="dial" viewBox="0 0 340 340">
+          <g id="ticks"></g>
+          <line id="sweepHand" class="sweep" x1="170" y1="170" x2="170" y2="26"/>
+          <circle class="sweep-hub" cx="170" cy="170" r="4"/>
+        </svg>
+        <div class="readout">
+          <div class="time" id="timeDisplay">00:00<span class="cs">.00</span></div>
+          <div class="time-label" id="timeLabel">MIN : SEC</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="resetBtn" class="danger" disabled>Reset</button>
+        <button id="startBtn" class="primary">Start</button>
+        <button id="lapBtn" disabled>Lap</button>
+      </div>
+
+      <div class="hint">
+        <kbd>Space</kbd> start / pause &nbsp;·&nbsp; <kbd>L</kbd> lap &nbsp;·&nbsp; <kbd>R</kbd> reset
+      </div>
+    </div>
+
+    <div class="splits-panel">
+      <div class="splits-head">
+        <span class="eyebrow">Splits</span>
+        <span class="count" id="lapCount">0</span>
+      </div>
+      <div class="splits-cols" id="splitsCols" style="display:none;">
+        <span>#</span><span>Split</span><span>Total</span>
+      </div>
+      <div class="splits-list" id="splitsList"></div>
+      <div class="empty-state" id="emptyState">
+        <div class="glyph">◐</div>
+        <p>Start the stopwatch and tap Lap to record split times.</p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function(){
+  const startBtn = document.getElementById('startBtn');
+  const lapBtn = document.getElementById('lapBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const timeDisplay = document.getElementById('timeDisplay');
+  const timeLabel = document.getElementById('timeLabel');
+  const statusIndicator = document.getElementById('statusIndicator');
+  const statusText = document.getElementById('statusText');
+  const splitsList = document.getElementById('splitsList');
+  const emptyState = document.getElementById('emptyState');
+  const splitsCols = document.getElementById('splitsCols');
+  const lapCount = document.getElementById('lapCount');
+  const sweepHand = document.getElementById('sweepHand');
+  const ticksGroup = document.getElementById('ticks');
+
+  // Build 60 tick marks around the dial
+  const CX = 170, CY = 170, R_OUT = 170, R_IN_MINOR = 154, R_IN_MAJOR = 144;
+  const ticks = [];
+  for(let i=0;i<60;i++){
+    const angle = (i * 6 - 90) * Math.PI/180;
+    const isMajor = i % 5 === 0;
+    const rIn = isMajor ? R_IN_MAJOR : R_IN_MINOR;
+    const x1 = CX + rIn * Math.cos(angle);
+    const y1 = CY + rIn * Math.sin(angle);
+    const x2 = CX + R_OUT * Math.cos(angle);
+    const y2 = CY + R_OUT * Math.sin(angle);
+    const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1', x1.toFixed(2));
+    line.setAttribute('y1', y1.toFixed(2));
+    line.setAttribute('x2', x2.toFixed(2));
+    line.setAttribute('y2', y2.toFixed(2));
+    line.setAttribute('class', 'tick' + (isMajor ? ' major' : ''));
+    ticksGroup.appendChild(line);
+    ticks.push(line);
+  }
+
+  let running = false;
+  let startTs = 0;          // performance.now() at (re)start
+  let elapsedBefore = 0;    // ms accumulated before current run
+  let rafId = null;
+  let laps = []; // {ms}
+
+  function fmt(ms, withCs){
+    const totalCs = Math.floor(ms / 10);
+    const cs = totalCs % 100;
+    const totalSec = Math.floor(totalCs / 100);
+    const sec = totalSec % 60;
+    const totalMin = Math.floor(totalSec / 60);
+    const min = totalMin % 60;
+    const hrs = Math.floor(totalMin / 60);
+    const pad = (n,l=2) => String(n).padStart(l,'0');
+    if(hrs > 0){
+      return { main: `${pad(hrs)}:${pad(min)}:${pad(sec)}`, cs: pad(cs), label:'HR : MIN : SEC' };
+    }
+    return { main: `${pad(min)}:${pad(sec)}`, cs: pad(cs), label:'MIN : SEC' };
+  }
+
+  function currentElapsed(){
+    return running ? (performance.now() - startTs + elapsedBefore) : elapsedBefore;
+  }
+
+  function render(){
+    const ms = currentElapsed();
+    const f = fmt(ms);
+    timeDisplay.innerHTML = `${f.main}<span class="cs">.${f.cs}</span>`;
+    timeLabel.textContent = f.label;
+
+    // sweep hand: full rotation per 60s
+    const secPos = (ms / 1000) % 60;
+    const deg = secPos * 6;
+    sweepHand.style.transform = `rotate(${deg}deg)`;
+
+    // light ticks that have passed this lap
+    const litCount = Math.floor(secPos);
+    ticks.forEach((t, i) => {
+      if(i <= litCount){ t.classList.add('lit'); } else { t.classList.remove('lit'); }
+    });
+  }
+
+  function loop(){
+    render();
+    if(running) rafId = requestAnimationFrame(loop);
+  }
+
+  function setStatus(text, isRunning){
+    statusText.textContent = text;
+    statusIndicator.classList.toggle('running', isRunning);
+  }
+
+  function start(){
+    if(running) return;
+    running = true;
+    startTs = performance.now();
+    startBtn.textContent = 'Pause';
+    startBtn.classList.add('pause-state');
+    lapBtn.disabled = false;
+    resetBtn.disabled = true;
+    setStatus('RUNNING', true);
+    loop();
+  }
+
+  function pause(){
+    if(!running) return;
+    running = false;
+    elapsedBefore += performance.now() - startTs;
+    cancelAnimationFrame(rafId);
+    startBtn.textContent = 'Resume';
+    startBtn.classList.remove('pause-state');
+    lapBtn.disabled = true;
+    resetBtn.disabled = false;
+    setStatus('PAUSED', false);
+    render();
+  }
+
+  function reset(){
+    if(running) return;
+    elapsedBefore = 0;
+    laps = [];
+    startBtn.textContent = 'Start';
+    startBtn.classList.remove('pause-state');
+    lapBtn.disabled = true;
+    resetBtn.disabled = true;
+    setStatus('STANDBY', false);
+    renderLaps();
+    render();
+    ticks.forEach(t => t.classList.remove('lit'));
+  }
+
+  function addLap(){
+    if(!running) return;
+    const ms = currentElapsed();
+    const prevTotal = laps.length ? laps[laps.length-1].total : 0;
+    laps.push({ split: ms - prevTotal, total: ms });
+    renderLaps();
+  }
+
+  function renderLaps(){
+    lapCount.textContent = laps.length;
+    splitsList.innerHTML = '';
+
+    if(laps.length === 0){
+      emptyState.style.display = 'flex';
+      splitsCols.style.display = 'none';
+      return;
+    }
+    emptyState.style.display = 'none';
+    splitsCols.style.display = 'grid';
+
+    let bestIdx = 0, worstIdx = 0;
+    if(laps.length > 1){
+      laps.forEach((l,i)=>{
+        if(l.split < laps[bestIdx].split) bestIdx = i;
+        if(l.split > laps[worstIdx].split) worstIdx = i;
+      });
+    }
+
+    laps.forEach((l, i) => {
+      const row = document.createElement('div');
+      row.className = 'split-row';
+      if(laps.length > 1 && i === bestIdx) row.classList.add('best');
+      if(laps.length > 1 && i === worstIdx) row.classList.add('worst');
+      const sf = fmt(l.split), tf = fmt(l.total);
+      row.innerHTML = `
+        <span class="n">${String(i+1).padStart(2,'0')}</span>
+        <span class="split-time">${sf.main}.${sf.cs}</span>
+        <span class="total-time">${tf.main}.${tf.cs}</span>
+      `;
+      splitsList.appendChild(row);
+    });
+  }
+
+  startBtn.addEventListener('click', () => running ? pause() : start());
+  lapBtn.addEventListener('click', addLap);
+  resetBtn.addEventListener('click', reset);
+
+  document.addEventListener('keydown', (e) => {
+    if(e.code === 'Space'){ e.preventDefault(); running ? pause() : start(); }
+    else if(e.key.toLowerCase() === 'l'){ if(!lapBtn.disabled) addLap(); }
+    else if(e.key.toLowerCase() === 'r'){ if(!resetBtn.disabled) reset(); }
+  });
+
+  render();
+})();
+</script>
+
+</body>
+</html>

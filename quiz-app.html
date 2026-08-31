@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quorum — General Knowledge Quiz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0e1e1a;
+    --panel:#13291f;
+    --panel-raised:#1a3328;
+    --gold:#e0a83f;
+    --gold-bright:#f0c265;
+    --paper:#eef2ea;
+    --paper-dim:#9db0a4;
+    --correct:#4f9c6f;
+    --correct-bg:rgba(79,156,111,0.16);
+    --wrong:#c9564a;
+    --wrong-bg:rgba(201,86,74,0.16);
+    --line:rgba(238,242,234,0.1);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 15% 0%, #1d3d2e60 0%, transparent 50%),
+      radial-gradient(circle at 85% 100%, #2a3d1f40 0%, transparent 50%),
+      var(--bg);
+    color:var(--paper);
+    font-family:'IBM Plex Sans', sans-serif;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px 16px;
+  }
+
+  .card{
+    width:100%;
+    max-width:480px;
+    background:var(--panel);
+    border-radius:18px;
+    border:1px solid var(--line);
+    box-shadow:0 30px 60px -20px rgba(0,0,0,0.6);
+    overflow:hidden;
+  }
+
+  /* ---- Welcome screen ---- */
+  .screen{ display:none; }
+  .screen.active{ display:block; }
+
+  .welcome{
+    padding:46px 34px 38px;
+    text-align:center;
+  }
+  .welcome .kicker{
+    font-size:12.5px;
+    color:var(--gold);
+    letter-spacing:0.04em;
+    margin-bottom:14px;
+  }
+  .welcome h1{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:32px;
+    line-height:1.15;
+    margin:0 0 14px;
+  }
+  .welcome p{
+    color:var(--paper-dim);
+    font-size:14.5px;
+    line-height:1.6;
+    margin:0 0 30px;
+    max-width:360px;
+    margin-left:auto;
+    margin-right:auto;
+  }
+  .welcome-meta{
+    display:flex;
+    justify-content:center;
+    gap:26px;
+    margin-bottom:32px;
+  }
+  .welcome-meta div{
+    text-align:center;
+  }
+  .welcome-meta .num{
+    font-family:'Space Grotesk', sans-serif;
+    font-size:22px;
+    font-weight:700;
+    color:var(--gold-bright);
+  }
+  .welcome-meta .lbl{
+    font-size:11.5px;
+    color:var(--paper-dim);
+    margin-top:2px;
+  }
+
+  .btn-primary{
+    width:100%;
+    padding:15px;
+    border:none;
+    border-radius:10px;
+    background:linear-gradient(180deg, var(--gold-bright), var(--gold));
+    color:#241a05;
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:15px;
+    font-weight:600;
+    cursor:pointer;
+    transition:filter .15s ease, transform .1s ease;
+  }
+  .btn-primary:hover{ filter:brightness(1.06); }
+  .btn-primary:active{ transform:translateY(1px); }
+  .btn-primary:disabled{ opacity:0.4; cursor:not-allowed; filter:none; }
+
+  /* ---- Question screen ---- */
+  .quiz-head{
+    padding:22px 28px 16px;
+    border-bottom:1px solid var(--line);
+  }
+  .progress-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:10px;
+  }
+  .progress-row .counter{
+    font-size:12.5px;
+    color:var(--paper-dim);
+    font-weight:500;
+  }
+  .progress-row .score{
+    font-size:12.5px;
+    color:var(--gold-bright);
+    font-weight:600;
+  }
+  .progress-track{
+    height:5px;
+    background:var(--panel-raised);
+    border-radius:4px;
+    overflow:hidden;
+  }
+  .progress-fill{
+    height:100%;
+    background:var(--gold);
+    border-radius:4px;
+    transition:width .3s ease;
+    width:0%;
+  }
+
+  .question-body{
+    padding:26px 28px 30px;
+  }
+  .question-text{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:600;
+    font-size:21px;
+    line-height:1.35;
+    margin:0 0 22px;
+  }
+
+  .options{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    margin-bottom:22px;
+  }
+  .option-btn{
+    text-align:left;
+    padding:14px 16px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:var(--panel-raised);
+    color:var(--paper);
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:14.5px;
+    font-weight:500;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    gap:12px;
+    transition:border-color .15s ease, background .15s ease, transform .1s ease;
+  }
+  .option-btn .letter{
+    flex-shrink:0;
+    width:24px;
+    height:24px;
+    border-radius:6px;
+    background:rgba(238,242,234,0.08);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+    font-weight:600;
+    color:var(--paper-dim);
+  }
+  .option-btn:hover:not(:disabled){ border-color:rgba(224,168,63,0.5); }
+  .option-btn:active:not(:disabled){ transform:translateY(1px); }
+  .option-btn:disabled{ cursor:default; }
+
+  .option-btn.correct{
+    border-color:var(--correct);
+    background:var(--correct-bg);
+  }
+  .option-btn.correct .letter{ background:var(--correct); color:#0e1e1a; }
+
+  .option-btn.wrong{
+    border-color:var(--wrong);
+    background:var(--wrong-bg);
+  }
+  .option-btn.wrong .letter{ background:var(--wrong); color:#0e1e1a; }
+
+  .next-row{
+    display:flex;
+    justify-content:flex-end;
+  }
+  .btn-next{
+    padding:11px 22px;
+    border:none;
+    border-radius:9px;
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    color:var(--paper);
+    font-size:14px;
+    font-weight:600;
+    cursor:pointer;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .2s ease, border-color .15s ease, background .15s ease;
+  }
+  .btn-next.show{
+    opacity:1;
+    pointer-events:auto;
+    background:var(--gold);
+    color:#241a05;
+    border-color:var(--gold);
+  }
+  .btn-next.show:hover{ filter:brightness(1.06); }
+
+  /* ---- Results screen ---- */
+  .results{
+    padding:40px 32px 34px;
+    text-align:center;
+  }
+  .results .kicker{
+    font-size:12.5px;
+    color:var(--gold);
+    letter-spacing:0.04em;
+    margin-bottom:10px;
+  }
+  .results h2{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:28px;
+    margin:0 0 6px;
+  }
+  .results .score-line{
+    color:var(--paper-dim);
+    font-size:14px;
+    margin-bottom:28px;
+  }
+  .stat-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    margin-bottom:30px;
+  }
+  .stat-box{
+    background:var(--panel-raised);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:18px 10px;
+  }
+  .stat-box .figure{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:700;
+    font-size:26px;
+  }
+  .stat-box.correct .figure{ color:var(--correct); }
+  .stat-box.wrong .figure{ color:var(--wrong); }
+  .stat-box .lbl{
+    font-size:11.5px;
+    color:var(--paper-dim);
+    margin-top:4px;
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+
+  <!-- Welcome screen -->
+  <section class="screen active" id="welcomeScreen">
+    <div class="welcome">
+      <div class="kicker">GENERAL KNOWLEDGE</div>
+      <h1>Quorum</h1>
+      <p>Twelve questions, one shot at each. Answer fast, see how you land, and try again for a better run.</p>
+      <div class="welcome-meta">
+        <div><div class="num" id="totalQCount">12</div><div class="lbl">questions</div></div>
+        <div><div class="num">4</div><div class="lbl">options each</div></div>
+        <div><div class="num">~3</div><div class="lbl">minutes</div></div>
+      </div>
+      <button class="btn-primary" id="startBtn">Start quiz</button>
+    </div>
+  </section>
+
+  <!-- Question screen -->
+  <section class="screen" id="quizScreen">
+    <div class="quiz-head">
+      <div class="progress-row">
+        <span class="counter" id="counterText">Question 1 of 12</span>
+        <span class="score" id="liveScore">Score: 0</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+    <div class="question-body">
+      <p class="question-text" id="questionText"></p>
+      <div class="options" id="optionsList"></div>
+      <div class="next-row">
+        <button class="btn-next" id="nextBtn">Next question</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Results screen -->
+  <section class="screen" id="resultsScreen">
+    <div class="results">
+      <div class="kicker">QUIZ COMPLETE</div>
+      <h2 id="resultHeadline">Nice run</h2>
+      <div class="score-line" id="resultScoreLine">You scored 0 out of 12</div>
+      <div class="stat-grid">
+        <div class="stat-box correct">
+          <div class="figure" id="correctCount">0</div>
+          <div class="lbl">Correct</div>
+        </div>
+        <div class="stat-box wrong">
+          <div class="figure" id="wrongCount">0</div>
+          <div class="lbl">Incorrect</div>
+        </div>
+      </div>
+      <button class="btn-primary" id="restartBtn">Restart quiz</button>
+    </div>
+  </section>
+
+</div>
+
+<script>
+  // --- Question bank (hardcoded, general knowledge) -------------------------------
+  const QUESTION_BANK = [
+    {
+      question: "What is the largest planet in our solar system?",
+      options: ["Saturn", "Jupiter", "Neptune", "Earth"],
+      correct: 1
+    },
+    {
+      question: "Which language has the most native speakers worldwide?",
+      options: ["English", "Hindi", "Mandarin Chinese", "Spanish"],
+      correct: 2
+    },
+    {
+      question: "In what year did the first man land on the Moon?",
+      options: ["1965", "1969", "1971", "1973"],
+      correct: 1
+    },
+    {
+      question: "What is the chemical symbol for gold?",
+      options: ["Ag", "Gd", "Au", "Go"],
+      correct: 2
+    },
+    {
+      question: "Which ocean is the largest by surface area?",
+      options: ["Atlantic Ocean", "Indian Ocean", "Arctic Ocean", "Pacific Ocean"],
+      correct: 3
+    },
+    {
+      question: "Who wrote the play 'Romeo and Juliet'?",
+      options: ["Charles Dickens", "William Shakespeare", "Jane Austen", "Mark Twain"],
+      correct: 1
+    },
+    {
+      question: "What is the smallest prime number?",
+      options: ["0", "1", "2", "3"],
+      correct: 2
+    },
+    {
+      question: "Which country is home to the city of Kyoto?",
+      options: ["China", "South Korea", "Japan", "Thailand"],
+      correct: 2
+    },
+    {
+      question: "What gas do plants primarily absorb from the atmosphere for photosynthesis?",
+      options: ["Oxygen", "Nitrogen", "Carbon dioxide", "Hydrogen"],
+      correct: 2
+    },
+    {
+      question: "Which organ in the human body is primarily responsible for pumping blood?",
+      options: ["Liver", "Lungs", "Heart", "Kidney"],
+      correct: 2
+    },
+    {
+      question: "What is the capital city of Australia?",
+      options: ["Sydney", "Melbourne", "Canberra", "Perth"],
+      correct: 2
+    },
+    {
+      question: "Which artist painted the Mona Lisa?",
+      options: ["Vincent van Gogh", "Pablo Picasso", "Leonardo da Vinci", "Claude Monet"],
+      correct: 2
+    }
+  ];
+
+  // --- State -------------------------------------------------------
+  let quizOrder = [];
+  let currentIndex = 0;
+  let score = 0;
+  let correctCount = 0;
+  let wrongCount = 0;
+  let answered = false;
+
+  const welcomeScreen = document.getElementById("welcomeScreen");
+  const quizScreen = document.getElementById("quizScreen");
+  const resultsScreen = document.getElementById("resultsScreen");
+
+  const startBtn = document.getElementById("startBtn");
+  const restartBtn = document.getElementById("restartBtn");
+  const nextBtn = document.getElementById("nextBtn");
+
+  const counterText = document.getElementById("counterText");
+  const liveScore = document.getElementById("liveScore");
+  const progressFill = document.getElementById("progressFill");
+  const questionText = document.getElementById("questionText");
+  const optionsList = document.getElementById("optionsList");
+
+  document.getElementById("totalQCount").textContent = QUESTION_BANK.length;
+
+  function shuffle(array){
+    const copy = array.slice();
+    for(let i = copy.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function showScreen(el){
+    [welcomeScreen, quizScreen, resultsScreen].forEach(s => s.classList.remove("active"));
+    el.classList.add("active");
+  }
+
+  function startQuiz(){
+    quizOrder = shuffle(QUESTION_BANK);
+    currentIndex = 0;
+    score = 0;
+    correctCount = 0;
+    wrongCount = 0;
+    showScreen(quizScreen);
+    renderQuestion();
+  }
+
+  function renderQuestion(){
+    answered = false;
+    const q = quizOrder[currentIndex];
+    const total = quizOrder.length;
+
+    counterText.textContent = `Question ${currentIndex + 1} of ${total}`;
+    liveScore.textContent = `Score: ${score}`;
+    progressFill.style.width = `${(currentIndex / total) * 100}%`;
+
+    questionText.textContent = q.question;
+    optionsList.innerHTML = "";
+
+    const letters = ["A", "B", "C", "D"];
+    q.options.forEach((optionText, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "option-btn";
+      btn.innerHTML = `<span class="letter">${letters[idx]}</span><span>${optionText}</span>`;
+      btn.addEventListener("click", () => handleAnswer(idx, btn, q.correct));
+      optionsList.appendChild(btn);
+    });
+
+    nextBtn.classList.remove("show");
+    nextBtn.textContent = (currentIndex === total - 1) ? "See results" : "Next question";
+  }
+
+  function handleAnswer(selectedIdx, selectedBtn, correctIdx){
+    if(answered) return;
+    answered = true;
+
+    const allOptionBtns = optionsList.querySelectorAll(".option-btn");
+    allOptionBtns.forEach(b => b.disabled = true);
+
+    // Always reveal the correct answer.
+    allOptionBtns[correctIdx].classList.add("correct");
+
+    if(selectedIdx === correctIdx){
+      score += 10;
+      correctCount++;
+    } else {
+      selectedBtn.classList.add("wrong");
+      wrongCount++;
+    }
+
+    liveScore.textContent = `Score: ${score}`;
+    nextBtn.classList.add("show");
+  }
+
+  function goNext(){
+    if(currentIndex < quizOrder.length - 1){
+      currentIndex++;
+      renderQuestion();
+    } else {
+      finishQuiz();
+    }
+  }
+
+  function finishQuiz(){
+    progressFill.style.width = "100%";
+    const total = quizOrder.length;
+
+    document.getElementById("correctCount").textContent = correctCount;
+    document.getElementById("wrongCount").textContent = wrongCount;
+    document.getElementById("resultScoreLine").textContent = `You scored ${score} out of ${total * 10}, with ${correctCount} of ${total} correct`;
+
+    const headline = document.getElementById("resultHeadline");
+    const ratio = correctCount / total;
+    if(ratio === 1) headline.textContent = "Perfect score";
+    else if(ratio >= 0.75) headline.textContent = "Strong run";
+    else if(ratio >= 0.5) headline.textContent = "Solid effort";
+    else headline.textContent = "Room to improve";
+
+    showScreen(resultsScreen);
+  }
+
+  startBtn.addEventListener("click", startQuiz);
+  restartBtn.addEventListener("click", startQuiz);
+  nextBtn.addEventListener("click", goNext);
+</script>
+
+</body>
+</html>

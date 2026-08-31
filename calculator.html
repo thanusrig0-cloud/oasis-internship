@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tally — A Desk Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --page:#1b1d22;
+    --case:#26292f;
+    --case-dark:#1e2126;
+    --key-num:#31353d;
+    --key-num-hi:#3a3f49;
+    --key-op:#c8792f;
+    --key-op-hi:#dc8a3a;
+    --key-eq:#3f9d63;
+    --key-eq-hi:#49b371;
+    --key-fn:#8a6a52;
+    --key-fn-hi:#9c7a60;
+    --lcd-bg:#141715;
+    --lcd-text:#f3b93a;
+    --lcd-dim:rgba(243,185,58,0.45);
+    --paper:#efe9da;
+    --paper-ink:#2b2620;
+    --line:rgba(255,255,255,0.07);
+  }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex; align-items:center; justify-content:center;
+    background:
+      radial-gradient(ellipse 900px 500px at 50% -10%, rgba(200,121,47,0.10), transparent 60%),
+      var(--page);
+    font-family:'IBM Plex Mono', monospace;
+    color:#e8e6df;
+    padding:40px 16px;
+  }
+  h1{ font-family:'Space Grotesk', sans-serif; }
+
+  .calc-shell{
+    width:340px;
+    max-width:100%;
+  }
+  .brand{
+    display:flex; align-items:baseline; justify-content:space-between;
+    margin-bottom:14px;
+    padding:0 4px;
+  }
+  .brand h1{ font-size:20px; font-weight:700; color:#e8e6df; margin:0; letter-spacing:0.01em; }
+  .brand span{ font-size:11px; color:#8a8d94; letter-spacing:0.08em; text-transform:uppercase; }
+
+  .calculator{
+    background:var(--case);
+    border-radius:20px;
+    padding:18px 18px 20px 18px;
+    box-shadow:
+      0 30px 60px -20px rgba(0,0,0,0.55),
+      inset 0 1px 0 rgba(255,255,255,0.04);
+    border:1px solid rgba(255,255,255,0.04);
+  }
+
+  /* ---------- paper tape ---------- */
+  .tape-wrap{
+    position:relative;
+    margin-bottom:14px;
+  }
+  .tape{
+    background:var(--paper);
+    color:var(--paper-ink);
+    height:74px;
+    overflow-y:auto;
+    padding:10px 14px 8px 14px;
+    font-size:12.5px;
+    line-height:1.7;
+    display:flex;
+    flex-direction:column-reverse;
+    clip-path:polygon(
+      0% 6px, 3% 0%, 6% 6px, 9% 0%, 12% 6px, 15% 0%, 18% 6px, 21% 0%, 24% 6px, 27% 0%,
+      30% 6px, 33% 0%, 36% 6px, 39% 0%, 42% 6px, 45% 0%, 48% 6px, 51% 0%, 54% 6px, 57% 0%,
+      60% 6px, 63% 0%, 66% 6px, 69% 0%, 72% 6px, 75% 0%, 78% 6px, 81% 0%, 84% 6px, 87% 0%,
+      90% 6px, 93% 0%, 96% 6px, 99% 0%, 100% 6px,
+      100% 100%, 0% 100%
+    );
+  }
+  .tape::-webkit-scrollbar{ width:6px; }
+  .tape::-webkit-scrollbar-thumb{ background:rgba(0,0,0,0.2); border-radius:4px; }
+  .tape-line{
+    opacity:0.85;
+    border-bottom:1px dashed rgba(43,38,32,0.18);
+    padding-bottom:5px;
+    margin-bottom:5px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .tape-line:first-child{ opacity:1; font-weight:600; }
+  .tape-empty{ opacity:0.4; font-style:italic; }
+
+  /* ---------- display ---------- */
+  .display{
+    background:var(--lcd-bg);
+    border-radius:10px;
+    padding:18px 16px 14px 16px;
+    margin-bottom:16px;
+    text-align:right;
+    box-shadow:inset 0 2px 6px rgba(0,0,0,0.5);
+    border:1px solid rgba(255,255,255,0.03);
+  }
+  .expression{
+    min-height:16px;
+    font-size:13px;
+    color:var(--lcd-dim);
+    letter-spacing:0.02em;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .current{
+    margin-top:6px;
+    font-size:36px;
+    font-weight:500;
+    color:var(--lcd-text);
+    text-shadow:0 0 12px rgba(243,185,58,0.35);
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    transition:font-size .1s ease;
+  }
+  .current.err{ color:#e8593d; text-shadow:0 0 12px rgba(232,89,61,0.4); font-size:26px; }
+
+  /* ---------- keys ---------- */
+  .keys{
+    display:grid;
+    grid-template-columns:repeat(4, 1fr);
+    gap:10px;
+  }
+  button{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:17px;
+    font-weight:500;
+    border:none;
+    border-radius:10px;
+    padding:16px 0;
+    cursor:pointer;
+    color:#f2f1ee;
+    background:var(--key-num);
+    box-shadow:
+      0 3px 0 rgba(0,0,0,0.3),
+      inset 0 1px 0 rgba(255,255,255,0.06);
+    transition:transform .06s ease, box-shadow .06s ease, background .1s ease;
+  }
+  button:hover{ background:var(--key-num-hi); }
+  button:active{
+    transform:translateY(3px);
+    box-shadow:0 0 0 rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06);
+  }
+  button.op{ background:var(--key-op); color:#241505; }
+  button.op:hover{ background:var(--key-op-hi); }
+  button.fn{ background:var(--key-fn); color:#241505; font-size:14px; }
+  button.fn:hover{ background:var(--key-fn-hi); }
+  button.eq{ background:var(--key-eq); color:#0c1f13; font-size:20px; }
+  button.eq:hover{ background:var(--key-eq-hi); }
+  button.zero{ grid-column:span 2; }
+
+  @media (prefers-reduced-motion: reduce){
+    button{ transition:none; }
+  }
+
+  @media (max-width:400px){
+    .calc-shell{ width:100%; }
+    .current{ font-size:30px; }
+    button{ padding:14px 0; font-size:16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="calc-shell">
+  <div class="brand">
+    <h1>Tally</h1>
+    <span>Model 01 · Vanilla JS</span>
+  </div>
+
+  <div class="calculator">
+    <div class="tape-wrap">
+      <div class="tape" id="tape">
+        <div class="tape-line tape-empty" id="tapeEmpty">No calculations yet</div>
+      </div>
+    </div>
+
+    <div class="display">
+      <div class="expression" id="expression"></div>
+      <div class="current" id="current">0</div>
+    </div>
+
+    <div class="keys" id="keys">
+      <button class="fn" data-action="clear">C</button>
+      <button class="fn" data-action="backspace">⌫</button>
+      <button class="fn" data-action="negate">±</button>
+      <button class="op" data-action="operator" data-value="÷">÷</button>
+
+      <button data-action="number" data-value="7">7</button>
+      <button data-action="number" data-value="8">8</button>
+      <button data-action="number" data-value="9">9</button>
+      <button class="op" data-action="operator" data-value="×">×</button>
+
+      <button data-action="number" data-value="4">4</button>
+      <button data-action="number" data-value="5">5</button>
+      <button data-action="number" data-value="6">6</button>
+      <button class="op" data-action="operator" data-value="−">−</button>
+
+      <button data-action="number" data-value="1">1</button>
+      <button data-action="number" data-value="2">2</button>
+      <button data-action="number" data-value="3">3</button>
+      <button class="op" data-action="operator" data-value="+">+</button>
+
+      <button class="zero" data-action="number" data-value="0">0</button>
+      <button data-action="decimal">.</button>
+      <button class="eq" data-action="equals">=</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  // ---------- state ----------
+  let currentOperand = '0';
+  let previousOperand = '';
+  let operation = undefined;
+  let overwrite = true;   // true = next digit press starts a fresh number
+  let hasError = false;
+
+  // ---------- elements ----------
+  const expressionEl = document.getElementById('expression');
+  const currentEl = document.getElementById('current');
+  const tapeEl = document.getElementById('tape');
+  const tapeEmptyEl = document.getElementById('tapeEmpty');
+  const keysEl = document.getElementById('keys');
+
+  // ---------- helpers ----------
+  function formatNumber(str){
+    if(str === 'Error' || str === '') return str;
+    const negative = str.startsWith('-');
+    const s = negative ? str.slice(1) : str;
+    const parts = s.split('.');
+    let intPart = parts[0] === '' ? '0' : parts[0];
+    const decPart = parts[1];
+    const intFormatted = Number(intPart).toLocaleString('en-US');
+    return (negative ? '-' : '') + intFormatted + (decPart !== undefined ? '.' + decPart : '');
+  }
+
+  function updateDisplay(){
+    currentEl.classList.toggle('err', hasError);
+    currentEl.textContent = hasError ? 'Error' : formatNumber(currentOperand);
+
+    if(hasError){
+      expressionEl.textContent = 'Cannot divide by zero';
+    } else if(operation !== undefined){
+      expressionEl.textContent = `${formatNumber(previousOperand)} ${operation}`;
+    } else {
+      expressionEl.textContent = previousOperand ? formatNumber(previousOperand) : '';
+    }
+
+    // shrink font a little for very long numbers so it never overflows
+    const len = currentEl.textContent.length;
+    if(len > 12){ currentEl.style.fontSize = '22px'; }
+    else if(len > 9){ currentEl.style.fontSize = '28px'; }
+    else { currentEl.style.fontSize = hasError ? '' : '36px'; }
+  }
+
+  function addToTape(line){
+    if(tapeEmptyEl){ tapeEmptyEl.remove(); }
+    const div = document.createElement('div');
+    div.className = 'tape-line';
+    div.textContent = line;
+    tapeEl.insertBefore(div, tapeEl.firstChild);
+    // keep the tape from growing forever
+    const lines = tapeEl.querySelectorAll('.tape-line');
+    if(lines.length > 12){ lines[lines.length - 1].remove(); }
+  }
+
+  function triggerDivideByZeroError(){
+    hasError = true;
+    currentOperand = 'Error';
+    previousOperand = '';
+    operation = undefined;
+    overwrite = true;
+    addToTape('Error: division by zero');
+    updateDisplay();
+  }
+
+  function clearAll(){
+    currentOperand = '0';
+    previousOperand = '';
+    operation = undefined;
+    overwrite = true;
+    hasError = false;
+    updateDisplay();
+  }
+
+  function appendNumber(digit){
+    if(hasError) return;
+    if(overwrite){
+      currentOperand = digit === '.' ? '0.' : digit;
+      overwrite = false;
+      return;
+    }
+    if(currentOperand.length >= 15) return; // guard against runaway input
+    if(currentOperand === '0' && digit !== '.'){
+      currentOperand = digit;
+    } else {
+      currentOperand += digit;
+    }
+  }
+
+  function appendDecimal(){
+    if(hasError) return;
+    if(overwrite){
+      currentOperand = '0.';
+      overwrite = false;
+      return;
+    }
+    if(!currentOperand.includes('.')){
+      currentOperand += '.';
+    }
+  }
+
+  function backspace(){
+    if(hasError){ clearAll(); return; }
+    if(overwrite) return; // nothing typed for this operand yet
+    if(currentOperand.length <= 1 || (currentOperand.length === 2 && currentOperand.startsWith('-'))){
+      currentOperand = '0';
+      overwrite = true;
+    } else {
+      currentOperand = currentOperand.slice(0, -1);
+    }
+  }
+
+  function negate(){
+    if(hasError) return;
+    if(currentOperand === '0') return;
+    currentOperand = currentOperand.startsWith('-') ? currentOperand.slice(1) : '-' + currentOperand;
+  }
+
+  function compute(){
+    const prev = parseFloat(previousOperand);
+    const curr = parseFloat(currentOperand);
+    if(isNaN(prev) || isNaN(curr)) return;
+
+    let result;
+    switch(operation){
+      case '+':
+        result = prev + curr;
+        break;
+      case '−':
+        result = prev - curr;
+        break;
+      case '×':
+        result = prev * curr;
+        break;
+      case '÷':
+        if(curr === 0){
+          triggerDivideByZeroError();
+          return;
+        }
+        result = prev / curr;
+        break;
+      default:
+        return;
+    }
+
+    // tame floating point noise (e.g. 0.1 + 0.2)
+    result = Math.round((result + Number.EPSILON) * 1e10) / 1e10;
+    currentOperand = result.toString();
+  }
+
+  function chooseOperator(op){
+    if(hasError) return;
+
+    // pressing an operator right after another operator just swaps it —
+    // this is what lets 5 + × 2 behave sensibly without a full reset
+    if(operation !== undefined && overwrite){
+      operation = op;
+      updateDisplay();
+      return;
+    }
+
+    if(operation !== undefined){
+      compute();
+      if(hasError) return;
+    }
+
+    previousOperand = currentOperand;
+    operation = op;
+    overwrite = true;
+    updateDisplay();
+  }
+
+  function handleEquals(){
+    if(hasError) return;
+    if(operation === undefined || overwrite) return; // nothing pending to evaluate
+
+    const expressionStr = `${formatNumber(previousOperand)} ${operation} ${formatNumber(currentOperand)}`;
+    compute();
+    if(hasError) return;
+
+    addToTape(`${expressionStr} = ${formatNumber(currentOperand)}`);
+    operation = undefined;
+    previousOperand = '';
+    overwrite = true;
+    updateDisplay();
+  }
+
+  // ---------- single delegated listener, no inline handlers ----------
+  keysEl.addEventListener('click', function(e){
+    const btn = e.target.closest('button');
+    if(!btn) return;
+    const action = btn.dataset.action;
+    const value = btn.dataset.value;
+
+    switch(action){
+      case 'number':
+        appendNumber(value);
+        updateDisplay();
+        break;
+      case 'decimal':
+        appendDecimal();
+        updateDisplay();
+        break;
+      case 'operator':
+        chooseOperator(value);
+        break;
+      case 'equals':
+        handleEquals();
+        break;
+      case 'clear':
+        clearAll();
+        break;
+      case 'backspace':
+        backspace();
+        updateDisplay();
+        break;
+      case 'negate':
+        negate();
+        updateDisplay();
+        break;
+    }
+  });
+
+  // basic keyboard support, layered on top of the same functions
+  window.addEventListener('keydown', function(e){
+    if(e.key >= '0' && e.key <= '9'){ appendNumber(e.key); updateDisplay(); return; }
+    if(e.key === '.'){ appendDecimal(); updateDisplay(); return; }
+    if(e.key === '+'){ chooseOperator('+'); return; }
+    if(e.key === '-'){ chooseOperator('−'); return; }
+    if(e.key === '*'){ chooseOperator('×'); return; }
+    if(e.key === '/'){ e.preventDefault(); chooseOperator('÷'); return; }
+    if(e.key === 'Enter' || e.key === '='){ handleEquals(); return; }
+    if(e.key === 'Backspace'){ backspace(); updateDisplay(); return; }
+    if(e.key === 'Escape'){ clearAll(); return; }
+  });
+
+  updateDisplay();
+})();
+</script>
+
+</body>
+</html>
